@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>G'ART Studio — 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
+<script>
+// красивая ссылка: открывает общий просмотрщик с нужной планировкой
+fetch('../index.html').then(r => r.text()).then(t => {
+  t = t.replace(/<head>/i, '<head><base href="../"><script>window.PLAN_SLUG = "vol-1";<\/script>');
+  document.open(); document.write(t); document.close();
+});
+</script></body></html>
