@@ -741,14 +741,24 @@ const B = {
     sh.position.set(qx, H - 0.1, qz); g.add(sh);
     return g;
   },
-  srail(f) { // перила вдоль марша: от a (отметка za) до b (отметка zb)
-    const g = new THREE.Group(), [ax, ay] = f.a, [bx, by] = f.b, za = f.za, zb = f.zb, H = 0.9;
-    const L = Math.hypot(bx - ax, by - ay), mat = M.dark || M.metal, n = Math.max(2, Math.round(L / 0.12));
+  srail(f) { // перила вдоль марша: от a (отметка za) до b (отметка zb); wall: настенный поручень без балясин
+    const g = new THREE.Group(), [ax, ay] = f.a, H = f.h || 0.9, mat = M.dark || M.metal;
+    let [bx, by] = f.b, za = f.za, zb = f.zb;
+    if (!window.__ASIDE && zb + H > WALL_H - 0.03) { const t = Math.max(0, Math.min(1, (WALL_H - 0.03 - H - za) / (zb - za))); bx = ax + (bx - ax) * t; by = ay + (by - ay) * t; zb = za + (zb - za) * t; } // в виде 1 этажа — не выше среза стен
+    const L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(L / (f.wall ? 0.9 : 0.12)));
     const p0 = new THREE.Vector3(ax, za + H, ay), p1 = new THREE.Vector3(bx, zb + H, by), len = p0.distanceTo(p1);
-    const rail = cyl(0.022, len, mat, 0, 0, 0, 10); rail.position.copy(p0).add(p1).multiplyScalar(0.5);
+    const rail = cyl(f.wall ? 0.02 : 0.022, len, mat, 0, 0, 0, 10); rail.position.copy(p0).add(p1).multiplyScalar(0.5);
     rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); g.add(rail);
-    for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = za + (zb - za) * t; g.add(cyl(0.008, H, mat, x, z + H / 2, y, 6)); }
+    for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = za + (zb - za) * t;
+      if (f.wall) { const nx = f.wall[0] || 0, ny = f.wall[1] || 0; g.add(box(Math.abs(nx) ? 0.07 : 0.015, 0.015, Math.abs(ny) ? 0.07 : 0.015, mat, x + nx * 0.035, z + H - 0.02, y + ny * 0.035)); }
+      else g.add(cyl(0.008, H, mat, x, z + H / 2, y, 6)); }
     return g;
+  },
+  kwall(f) { // боковая стенка марша с наклонным верхом: x0..x1 толщина, от (ya, za) до (yb, zb) по верху
+    const sh = new THREE.Shape(); sh.moveTo(f.ya, 0); sh.lineTo(f.yb, 0); sh.lineTo(f.yb, f.zb); sh.lineTo(f.ya, f.za); sh.lineTo(f.ya, 0);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: f.x1 - f.x0, bevelEnabled: false }); geo.rotateY(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, M.white); m.position.set(f.x1, 0, 0); m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group(); g.add(m); return g;
   },
   pend(f) { // подвес из стеклянных шаров, спускается со второго света
     const g = new THREE.Group(), [x, z] = f.p, top = (f.top2 && window.__ASIDE) ? f.top2 : Math.min(f.top || WALL_H, WALL_H), mat = std(0xf4efe6, 0.15); // со 2 этажа виден подвес до потолка второго уровня
