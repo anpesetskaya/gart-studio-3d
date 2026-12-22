@@ -505,6 +505,12 @@ const B = {
     const along = w >= d, L = along ? w : d, D = along ? d : w, n = f.n_sh || 5, t = 0.025;
     const P = (u, y, v, bw, bh, bd, mat) => { const b = along ? box(bw, bh, bd, mat, cx + u, y, cz + v) : box(bd, bh, bw, mat, cx + v, y, cz + u); g.add(b); return b; };
     P(0, h / 2, -D / 2 + 0.01, L, h, 0.02, m);                                               // задняя стенка
+    if (f.round) for (const sgn of [-1, 1]) { // скруглённые торцы стеллажа (как на чертеже)
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(D / 2, D / 2, h, 24, 1, true, sgn > 0 ? 0 : Math.PI, Math.PI), new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.7, side: THREE.DoubleSide }));
+      if (along) c.position.set(cx + sgn * (L / 2), h / 2, cz); else { c.position.set(cx, h / 2, cz + sgn * (L / 2)); c.rotation.y = -Math.PI / 2; }
+      g.add(c);
+      for (let j = 0; j <= (f.n_sh || 5); j++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(D / 2, D / 2, 0.025, 24, 1, false, sgn > 0 ? 0 : Math.PI, Math.PI), m); sp.position.set(along ? cx + sgn * (L / 2) : cx, 0.0125 + j * (h - 0.025) / (f.n_sh || 5), along ? cz : cz + sgn * (L / 2)); if (!along) sp.rotation.y = -Math.PI / 2; g.add(sp); }
+    }
     const cols = Math.max(2, Math.round(L / 0.7));
     for (let i = 0; i <= cols; i++) P(-L / 2 + t / 2 + i * (L - t) / cols, h / 2, 0, t, h, D, m);
     const sh = (h - t) / n;
@@ -752,6 +758,20 @@ const B = {
     for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = za + (zb - za) * t;
       if (f.wall) { const nx = f.wall[0] || 0, ny = f.wall[1] || 0; g.add(box(Math.abs(nx) ? 0.07 : 0.015, 0.015, Math.abs(ny) ? 0.07 : 0.015, mat, x + nx * 0.035, z + H - 0.02, y + ny * 0.035)); }
       else g.add(cyl(0.008, H, mat, x, z + H / 2, y, 6)); }
+    return g;
+  },
+  rbox(f) { // скруглённый блок: r — габарит, rad — радиусы углов [СЗ, СВ, ЮВ, ЮЗ], h — высота, e — от пола
+    const [x0, y0, x1, y1] = f.r, R = f.rad || [0.1, 0.1, 0.1, 0.1], sh = new THREE.Shape();
+    const P = (x, y) => [x, -y]; // y плана → -y фигуры (после поворота станет +z)
+    const [nw, ne, se, sw] = R;
+    sh.moveTo(...P(x0 + nw, y0)); sh.lineTo(...P(x1 - ne, y0)); if (ne) sh.quadraticCurveTo(...P(x1, y0), ...P(x1, y0 + ne));
+    sh.lineTo(...P(x1, y1 - se)); if (se) sh.quadraticCurveTo(...P(x1, y1), ...P(x1 - se, y1));
+    sh.lineTo(...P(x0 + sw, y1)); if (sw) sh.quadraticCurveTo(...P(x0, y1), ...P(x0, y1 - sw));
+    sh.lineTo(...P(x0, y0 + nw)); if (nw) sh.quadraticCurveTo(...P(x0, y0), ...P(x0 + nw, y0));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: f.h, bevelEnabled: false, curveSegments: 16 }); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, M[f.c] || M.wood); m.position.y = f.e || 0; m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group(); g.add(m);
+    if (f.legs) for (const [lx, ly] of f.legs) g.add(box(0.04, f.e, 0.6, M.dark, lx, f.e / 2, ly)); // опоры стола
     return g;
   },
   kwall(f) { // боковая стенка марша с наклонным верхом: x0..x1 толщина, от (ya, za) до (yb, zb) по верху
